@@ -1,80 +1,78 @@
 <%@ page contentType="text/html; charset=UTF-8" %>
-<%@ page import="java.sql.*" %>
-<%@ page import="com.bank.util.DBConnection" %>
+    <%@ page import="java.sql.*, java.text.SimpleDateFormat" %>
+        <%@ page import="com.bank.util.DBConnection" %>
 
-<html>
-<head>
-<title>Transactions</title>
-<style>
-table {
-    margin: auto;
-    border-collapse: collapse;
-    width: 80%;
-    background: white;
-}
+            <% if(session.getAttribute("userId")==null){ response.sendRedirect("login.jsp"); return; } %>
 
-th {
-    background-color: #4CAF50;
-    color: white;
-}
+                <html>
 
-td, th {
-    padding: 10px;
-    border: 1px solid #ddd;
-}
-</style>
-</head>
+                <head>
+                    <title>Transactions</title>
+                    <style>
+                        table {
+                            margin: auto;
+                            border-collapse: collapse;
+                            width: 80%;
+                            background: white;
+                        }
 
-<body>
+                        th {
+                            background-color: #4CAF50;
+                            color: white;
+                        }
 
-<h2>Transaction History</h2>
+                        td,
+                        th {
+                            padding: 10px;
+                            border: 1px solid #ddd;
+                        }
+                    </style>
+                </head>
 
-<table border="1">
-<tr>
-<th>Type</th>
-<th>Amount</th>
-<th>Date</th>
-</tr>
+                <body>
 
-<%
-try{
-    Integer userId = (Integer) session.getAttribute("userId");
+                    <h2>Transaction History</h2>
 
-    if(userId != null){
+                    <table border="1">
+                        <tr>
+                            <th>#</th>
+                            <th>Type</th>
+                            <th>Amount</th>
+                            <th>Date</th>
+                        </tr>
 
-        Connection con = DBConnection.getConnection();
+                        <% int count=1; boolean hasData=false; try{ int userId=(int) session.getAttribute("userId");
+                            Connection con=DBConnection.getConnection(); PreparedStatement
+                            ps=con.prepareStatement( "SELECT * FROM transactions WHERE account_no=? ORDER BY date DESC"
+                            ); ps.setInt(1, userId); ResultSet rs=ps.executeQuery(); SimpleDateFormat sdf=new
+                            SimpleDateFormat("dd-MM-yyyy HH:mm"); while(rs.next()){ hasData=true; %>
 
-        PreparedStatement ps = con.prepareStatement(
-        "SELECT * FROM transactions WHERE account_no=? ORDER BY date DESC");
+                            <tr>
+                                <td>
+                                    <%= count++ %>
+                                </td>
+                                <td>
+                                    <%= rs.getString("type") %>
+                                </td>
+                                <td>
+                                    <%= rs.getInt("amount") %>
+                                </td>
+                                <td>
+                                    <%= sdf.format(rs.getTimestamp("date")) %>
+                                </td>
+                            </tr>
 
-        ps.setInt(1, userId);
+                            <% } if(!hasData){ %>
+                                <tr>
+                                    <td colspan="4">No Transactions Found</td>
+                                </tr>
+                                <% } }catch(Exception e){ out.println(e); } %>
 
-        ResultSet rs = ps.executeQuery();
+                    </table>
 
-        while(rs.next()){
-%>
+                    <br><br>
+                    <a href="dashboard.jsp">⬅ Back</a>
 
-<tr>
-<td><%= rs.getString("type") %></td>
-<td><%= rs.getInt("amount") %></td>
-<td><%= rs.getTimestamp("date") %></td>
-</tr>
+                </body>
 
-<%
-        }
-    } else {
-        response.sendRedirect("login.jsp");
-    }
-
-}catch(Exception e){
-    out.println(e);
-}
-%>
-
-</table>
-
-<br><br>
-<a href="dashboard.jsp">⬅ Back</a>
-
-</body>
-</html>
+                </html>

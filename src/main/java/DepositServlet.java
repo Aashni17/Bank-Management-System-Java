@@ -1,12 +1,15 @@
-
 import java.io.IOException;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
 
 import com.bank.util.DBConnection;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 @WebServlet("/DepositServlet")
 public class DepositServlet extends HttpServlet {
@@ -14,16 +17,36 @@ public class DepositServlet extends HttpServlet {
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
 
-        int amount = Integer.parseInt(request.getParameter("amount"));
+        HttpSession session = request.getSession();
+
+        // Session check
+        Integer userId = (Integer) session.getAttribute("userId");
+        if (userId == null) {
+            response.sendRedirect("login.jsp");
+            return;
+        }
+
+        // Amount validation
+        String amtStr = request.getParameter("amount");
+
+        if (amtStr == null || amtStr.isEmpty()) {
+            response.sendRedirect("dashboard.jsp?msg=invalidAmount");
+            return;
+        }
+
+        int amount = Integer.parseInt(amtStr);
+
+        if (amount <= 0) {
+            response.sendRedirect("dashboard.jsp?msg=invalidAmount");
+            return;
+        }
 
         try {
-            HttpSession session = request.getSession();
-            int userId = (int) session.getAttribute("userId");
-
             Connection con = DBConnection.getConnection();
 
+            // Update balance
             PreparedStatement ps = con.prepareStatement(
-                    "UPDATE accounts SET balance = balance + ? WHERE user_id = ?");
+                    "UPDATE accounts SET balance = balance + ? WHERE user_id=?");
 
             ps.setInt(1, amount);
             ps.setInt(2, userId);
@@ -31,6 +54,7 @@ public class DepositServlet extends HttpServlet {
             int rows = ps.executeUpdate();
 
             if (rows > 0) {
+                // Insert transaction
                 PreparedStatement ps2 = con.prepareStatement(
                         "INSERT INTO transactions(account_no, type, amount) VALUES (?, ?, ?)");
 

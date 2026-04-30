@@ -10,15 +10,13 @@ public class DBConnection {
         Connection con = null;
 
         try {
-
             Class.forName("com.mysql.cj.jdbc.Driver");
 
+            // Database connection
             con = DriverManager.getConnection(
                     "jdbc:mysql://localhost:3306/bankdb1",
                     "root",
                     "#Aashni1705#");
-
-            System.out.println("Connected Successfully");
 
         } catch (Exception e) {
             e.printStackTrace();

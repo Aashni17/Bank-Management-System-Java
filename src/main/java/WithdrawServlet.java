@@ -1,70 +1,87 @@
 import java.io.IOException;
-import java.sql.*;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+
+import com.bank.util.DBConnection;
 
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
-import jakarta.servlet.http.*;
-
-import com.bank.util.DBConnection;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 @WebServlet("/WithdrawServlet")
 public class WithdrawServlet extends HttpServlet {
 
-	protected void doPost(HttpServletRequest request, HttpServletResponse response)
-			throws ServletException, IOException {
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException {
 
-		int amount = Integer.parseInt(request.getParameter("amount"));
+        HttpSession session = request.getSession();
 
-		// ✅ Validation (ADD KIYA)
-		if(amount <= 0){
-			response.sendRedirect("dashboard.jsp?msg=invalidAmount");
-			return;
-		}
+        Integer userId = (Integer) session.getAttribute("userId");
+        if (userId == null) {
+            response.sendRedirect("login.jsp");
+            return;
+        }
 
-		try {
-			HttpSession session = request.getSession();
-			int userId = (int) session.getAttribute("userId");
+        String amtStr = request.getParameter("amount");
 
-			Connection con = DBConnection.getConnection();
+        if (amtStr == null || amtStr.isEmpty()) {
+            response.sendRedirect("dashboard.jsp?msg=invalidAmount");
+            return;
+        }
 
-			PreparedStatement ps1 = con.prepareStatement(
-					"SELECT balance FROM accounts WHERE user_id=?");
+        int amount = Integer.parseInt(amtStr);
 
-			ps1.setInt(1, userId);
-			ResultSet rs = ps1.executeQuery();
+        if (amount <= 0) {
+            response.sendRedirect("dashboard.jsp?msg=invalidAmount");
+            return;
+        }
 
-			if (rs.next()) {
-				int balance = rs.getInt("balance");
+        try {
+            Connection con = DBConnection.getConnection();
 
-				if (balance >= amount) {
+            // 🔹 Check balance
+            PreparedStatement ps1 = con.prepareStatement(
+                    "SELECT balance FROM accounts WHERE user_id=?");
 
-					PreparedStatement ps2 = con.prepareStatement(
-							"UPDATE accounts SET balance = balance - ? WHERE user_id=?");
+            ps1.setInt(1, userId);
+            ResultSet rs = ps1.executeQuery();
 
-					ps2.setInt(1, amount);
-					ps2.setInt(2, userId);
+            if (rs.next()) {
+                int balance = rs.getInt("balance");
 
-					ps2.executeUpdate();
+                if (balance >= amount) {
 
-					PreparedStatement ps3 = con.prepareStatement(
-							"INSERT INTO transactions(account_no, type, amount) VALUES (?, ?, ?)");
+                    // 🔹 Deduct balance
+                    PreparedStatement ps2 = con.prepareStatement(
+                            "UPDATE accounts SET balance = balance - ? WHERE user_id=?");
 
-					ps3.setInt(1, userId);
-					ps3.setString(2, "withdraw");
-					ps3.setInt(3, amount);
+                    ps2.setInt(1, amount);
+                    ps2.setInt(2, userId);
+                    ps2.executeUpdate();
 
-					ps3.executeUpdate();
+                    // 🔹 Insert transaction
+                    PreparedStatement ps3 = con.prepareStatement(
+                            "INSERT INTO transactions(account_no, type, amount) VALUES (?, ?, ?)");
 
-					response.sendRedirect("dashboard.jsp?msg=withdrawSuccess");
+                    ps3.setInt(1, userId);
+                    ps3.setString(2, "withdraw");
+                    ps3.setInt(3, amount);
 
-				} else {
-					// ✅ Better UI handling
-					response.sendRedirect("dashboard.jsp?msg=lowBalance");
-				}
-			}
+                    ps3.executeUpdate();
 
-		} catch (Exception e) {
-			e.printStackTrace();
-		}
-	}
+                    response.sendRedirect("dashboard.jsp?msg=withdrawSuccess");
+
+                } else {
+                    response.sendRedirect("dashboard.jsp?msg=lowBalance");
+                }
+            }
+
+        } catch (Exception e) {
+            e.printStackTrace();
+        }
+    }
 }

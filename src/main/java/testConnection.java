@@ -1,6 +1,5 @@
-import java.sql.Connection;
-
 import com.bank.util.DBConnection;
+import java.sql.Connection;
 
 public class testConnection {
 
